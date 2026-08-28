@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<title>Phishing-Auge — Betrug erkennt man an Details</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="Acht erfundene Nachrichten, zum Anklicken: Was genau verrät den Betrug — Absender-Domain, Dringlichkeit, Link-Ziel, Anlage? Mit Bewertung, Fehlalarmzähler und Auflösung." />
+
+<style>
+  :root {
+    --grund: #EEEFEC;
+    --feld:  #F9FAF8;
+    --tief:  #E2E4DF;
+    --linie: #C6C9C1;
+    --tinte: #161A15;
+    --leise: #61675E;
+    --netz:  #B3B7AC;
+    --treffer: #2E6B4E;
+    --fehl:    #A8471F;
+    --weg:     #1F5FA8;
+    --gut:     #2C7A34;
+    --warn:    #A32C22;
+    --schatten: 0 1px 0 rgba(22,26,21,.05), 0 10px 24px -16px rgba(22,26,21,.45);
+    --f-fest: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "DejaVu Sans Mono", monospace;
+    --f-text: -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --grund: #111310; --feld: #181A17; --tief: #0B0D0A; --linie: #2C302A;
+      --tinte: #E5E8E2; --leise: #8C938A; --netz: #383D36;
+      --treffer: #58A87E; --fehl: #E0785C; --weg: #6CA8E8;
+      --gut: #7FBF6A; --warn: #E0776B;
+      --schatten: 0 1px 0 rgba(255,255,255,.03), 0 12px 30px -18px #000;
+    }
+  }
+  :root[data-theme="dark"] {
+    --grund: #111310; --feld: #181A17; --tief: #0B0D0A; --linie: #2C302A;
+    --tinte: #E5E8E2; --leise: #8C938A; --netz: #383D36;
+    --treffer: #58A87E; --fehl: #E0785C; --weg: #6CA8E8;
+    --gut: #7FBF6A; --warn: #E0776B;
+    --schatten: 0 1px 0 rgba(255,255,255,.03), 0 12px 30px -18px #000;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--grund); color:var(--tinte);
+    font-family:var(--f-text); font-size:15px; line-height:1.55; -webkit-font-smoothing:antialiased; }
+  .blatt { max-width:1160px; margin:0 auto;
+    padding: clamp(20px,4vw,44px) clamp(14px,3vw,28px) 64px;
+    display:flex; flex-direction:column; gap:18px; }
+
+  .marke { font-family:var(--f-fest); font-size:10px; letter-spacing:.2em; text-transform:uppercase;
+    color:var(--leise); display:flex; gap:12px; align-items:center; margin:0; }
+  .marke::after { content:""; flex:1; height:1px; background:var(--linie); }
+  h1 { font-family:var(--f-fest); font-weight:700; font-size:clamp(24px,4.2vw,40px);
+    line-height:1.06; letter-spacing:-.03em; margin:0; text-wrap:balance; }
+  h1 span { color:var(--fehl); }
+  .vorspann { color:var(--leise); margin:0; }
+  .vorspann b { color:var(--tinte); font-weight:600; }
+
+  .leiste { display:flex; gap:8px; flex-wrap:wrap; align-items:center;
+    background:var(--feld); border:1px solid var(--linie); padding:9px 11px; box-shadow:var(--schatten); }
+  .kl { font-family:var(--f-fest); font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--leise); }
+  button, select, input, textarea { font-family:var(--f-fest); font-size:12px; color:var(--tinte);
+    background:var(--grund); border:1px solid var(--linie); border-radius:0; padding:6px 10px; letter-spacing:.03em; }
+  button, select { cursor:pointer; }
+  button:hover, select:hover { border-color:var(--weg); }
+  button:active { background:var(--tief); }
+  button.haupt { background:var(--weg); border-color:var(--weg); color:var(--feld); }
+  button[aria-pressed="true"] { background:var(--tief); border-color:var(--weg); }
+  :focus-visible { outline:2px solid var(--weg); outline-offset:2px; }
+
+  /* PFLEGE: klick-flaechen — Daumen und Handgelenk danken es */
+  button, select { min-height: 34px; }
+
+  .kasten { background:var(--feld); border:1px solid var(--linie); box-shadow:var(--schatten);
+    display:flex; flex-direction:column; min-width:0; }
+  .kasten-kopf { display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+    padding:8px 11px; border-bottom:1px solid var(--linie); }
+  .kasten-leib { padding:11px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+
+  .werte { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:1px;
+    background:var(--linie); border:1px solid var(--linie); }
+  .wert { background:var(--feld); padding:7px 9px; min-width:0; }
+  .wert .l { font-family:var(--f-fest); font-size:9.5px; letter-spacing:.13em; text-transform:uppercase; color:var(--leise); }
+  .wert .n { font-family:var(--f-fest); font-size:16px; font-variant-numeric:tabular-nums; }
+  .wert .n.treffer { color:var(--treffer); } .wert .n.fehl { color:var(--fehl); }
+
+  table.liste { border-collapse:collapse; width:100%; font-family:var(--f-fest); font-size:12px; }
+  table.liste th, table.liste td { border-bottom:1px solid var(--linie); padding:4px 7px; text-align:left; }
+  table.liste th { color:var(--leise); font-weight:400; font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
+  .gutt { color:var(--gut); } .schlecht { color:var(--warn); }
+
+  /* Die Nachricht selbst: Briefpapier im Briefkasten */
+  .post { border:1px solid var(--linie); background:var(--tief); padding:12px 14px; }
+  .post .zeile { font-family:var(--f-fest); font-size:12px; margin:0 0 4px; }
+  .post .zeile .etikett { color:var(--leise); letter-spacing:.1em; text-transform:uppercase; font-size:9.5px; margin-right:8px; }
+  .post .koerper { font-size:14.5px; margin:8px 0 0; white-space:pre-wrap; }
+  .stelle { cursor:pointer; border-bottom:2px dashed var(--netz); padding:0 2px; background:none; }
+  .stelle.an { background:var(--weg); color:var(--feld); border-bottom-color:var(--weg); }
+  .stelle.aufgeloest-betrug { background:var(--fehl); color:var(--feld); border-bottom-color:transparent; }
+  .stelle.aufgeloest-echt { outline:1px dashed var(--netz); }
+  .bewertung { font-family:var(--f-fest); font-size:12px; margin:8px 0 0; }
+  .grundlinie { font-size:13px; margin:4px 0 0; }
+  .grundlinie .k { font-family:var(--f-fest); font-size:10px; letter-spacing:.1em; text-transform:uppercase;
+    background:var(--grund); border:1px solid var(--linie); padding:1px 6px; margin-right:6px; }
+
+  .hinweis { font-family:var(--f-fest); font-size:12px; color:var(--leise); letter-spacing:0; margin:0; }
+  .hinweis b { color:var(--tinte); font-weight:600; }
+
+  .noten { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:18px; margin-top:6px; }
+  .noten section { background:var(--feld); border:1px solid var(--linie); padding:12px 14px; box-shadow:var(--schatten); }
+  .noten h3 { font-family:var(--f-fest); font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--leise); margin:0 0 6px; font-weight:400; }
+  .noten p { margin:0; font-size:14px; }
+  code { font-family:var(--f-fest); font-size:12.5px; background:var(--tief); padding:1px 4px; }
+  .fuss { color:var(--leise); font-size:13px; border-top:1px solid var(--linie); padding-top:12px; }
+  .fuss a { color:var(--weg); }
+
+  @media (min-width: 1500px) { .blatt { max-width: 1360px; } }
+</style>
+</head>
+<body>
+<main class="blatt">
+
+  <p class="marke">Blatt · Angriff &amp; Abwehr <button id="b-thema">Ansicht</button></p>
+
+  <h1>Phishing-Auge — Betrug erkennt man <span>an Details</span></h1>
+
+  <p class="vorspann">
+    Phishing funktioniert nicht mit Hexerei, sondern mit <b>Ablenkung und Eile</b> — und es verrät
+    sich in Details: eine Domain mit Strich, eine Frist, ein Link, der woandershin führt. Hier sind
+    <b>acht erfundene Nachrichten</b> — keine echte Firma, kein echter Absender — und deine Aufgabe:
+    die verdächtigen Stellen anklicken. Wer alles verdächtigt, verliert genauso wie wer nichts
+    verdächtigt: <b>Fehlalarme zählen gegen dich.</b>
+  </p>
+
+  <div class="leiste">
+    <span class="kl">Ansicht</span>
+    <select id="p-modus">
+      <option value="ueben">Üben — Kandidaten anklicken</option>
+      <option value="loesung">Auflösung — alles offen</option>
+    </select>
+    <span style="flex:1"></span>
+    <button id="b-reset">Zurücksetzen</button>
+    <button id="b-pruefen" class="haupt">Prüfen</button>
+  </div>
+
+  <div class="kasten">
+    <div class="kasten-kopf"><span class="kl">Dein Blick</span></div>
+    <div class="kasten-leib">
+      <div class="werte">
+        <div class="wert"><div class="l">Treffer</div><div class="n treffer" id="w-treffer">0</div></div>
+        <div class="wert"><div class="l">Fehlalarme</div><div class="n fehl" id="w-fehl">0</div></div>
+        <div class="wert"><div class="l">Übersehen</div><div class="n" id="w-verpasst">0</div></div>
+        <div class="wert"><div class="l">Blick-Score</div><div class="n" id="w-score">—</div></div>
+      </div>
+      <p class="hinweis">
+        Klicke im Text auf die gestrichelten Stellen — jedes Anklicken ist eine Verdachtsäußerung.
+        „Bewerten" rechnet sofort: <b style="color:var(--treffer)">grün</b> = richtiger Verdacht,
+        <b style="color:var(--fehl)">rot</b> = Fehlalarm oder übersehen.
+      </p>
+    </div>
+  </div>
+
+  <div id="posteingang" style="display:flex; flex-direction:column; gap:18px;"></div>
+
+  <div class="kasten">
+    <div class="kasten-kopf">
+      <span class="kl">Beweis statt Behauptung</span>
+    </div>
+    <div class="kasten-leib">
+      <p class="hinweis">
+        Ein Übungsbuch mit falschen Lösungen wäre schlimmer als keins. Der Prüflauf hält deshalb das
+        Blatt an sein eigenes Modell: Jede Nachricht hat eine deklarierte Wahrheit, jede echte
+        Betrugsstelle eine Begründung mit Kategorie, und die <b>Bewertungslogik wird an drei
+        Grenzfällen nachgerechnet</b> — perfekte Markierung, leere Markierung, alles markiert. Und
+        die Gegenprobe: eine absichtlich falsche Musterlösung muss anschlagen.
+      </p>
+      <table class="liste" id="pruef">
+        <thead><tr><th>Behauptung</th><th>Ergebnis</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="hinweis" id="pruef-fuss">noch nicht geprüft</p>
+    </div>
+  </div>
+
+  <h2><span class="feld">Die sechs Türen, durch die Betrug kommt</span></h2>
+  <div class="noten">
+    <section><h3>1 · Absender</h3><p>Nicht der Name zählt, die <b>Domain hinter dem @</b>. „Vorblick-Bank
+      Kundenservice" ist kein Absender — <code>@vorblick-bank.de</code> ist einer. Alles dahinter
+      (Gepäck-Domain, Subdomain-Spiel) ist Verkleidung.</p></section>
+    <section><h3>2 · Zeitdruck</h3><p>„24 Stunden", „sofort", „letzte Mahnung". Echte Institutionen
+      drängen dich nicht in <b>Sekundenentscheidungen</b> — Betrüger brauchen deine Eile, weil sie
+      gegen dein Nachdenken spielen.</p></section>
+    <section><h3>3 · Links</h3><p>Der sichtbare Text lügt, das Ziel nicht: <b>Maus darüber, Adresse
+      lesen</b> — in der Mail-App lange drücken. Und: Rechnungen kommen als PDF-Anhang, nie als
+      <code>Rechnung.html</code>.</p></section>
+    <section><h3>4 · Anhang</h3><p><code>.html</code>, <code>.exe</code>, <code>.zip</code> mit
+      Passwort — eine „Rechnung", die einen Browser öffnen will, <b>ist</b> die Phishing-Seite.</p></section>
+    <section><h3>5 · Umweg über Geld</h3><p>„Kauf 5 Gutscheine zu 200 €" — Gutscheine sind Bargeld
+      ohne Rückspur. Kein echter Vorgesetzter bittet per Mail dazu, <b>niemals</b>.</p></section>
+    <section><h3>6 · Der Weg zurück</h3><p>Echte Banken bitten nie per Mail zur
+      <b>Passwort-Eingabe über einen Link</b>. Im Zweifel: App öffnen oder Nummer von der Rückseite
+      der Karte — <b>nie</b> den Kontakt aus der Nachricht selbst.</p></section>
+  </div>
+
+  <p class="fuss">
+    Eine einzelne HTML-Datei, kein Build, keine Bibliothek, nichts verlässt den Browser. Alle
+    Absender, Domains und Marken sind erfunden; Ähnlichkeiten wären Zufall und lägen nicht im
+    Absicht des Blattes.
+    <span style="display:block;margin-top:8px">
+      Die ganze Sammlung, nach Feld geordnet: <a href="https://ssims437.github.io/">ssims437.github.io</a> · MIT-Lizenz
+    </span>
+  </p>
+
+</main>
+
+<script>
+(function () {
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+
+/* ============ Die acht Nachrichten ============
+   Alles erfunden. Jede Stelle ist ein Kandidat: { text, betrug, kategorie, grund }.
+   Eine OK-Nachricht trägt ausschließlich echte Stellen — wer sie verdächtigt,
+   begeht Fehlalarme. Genau die Logik, gegen die der Prüflauf rechnet. */
+const POST = [
+  {
+    absender: "Rechnungswesen · Vorblick-Bank", von: "rechnungen@vorblick-bank.de", betreff: "Kontoauszug Februar",
+    koerper: [
+      { text: "Guten Tag,\n\n", stelle: false },
+      { text: "im Anhang finden Sie Ihren Kontoauszug für Februar als PDF", stelle: true, betrug: false, kategorie: "Anhang", grund: "Ein PDF-Anhang ist normal. Verdächtig wäre Rechnung.html (öffnet den Browser) oder ein Passwort-Abfrage-Link." },
+      { text: ". Für Rückfragen erreichen Sie uns unter der Nummer auf Ihrer Bankkarte.\n\nMit freundlichen Grüßen\nIhr Rechnungswesen", stelle: false }
+    ],
+    betrug: false
+  },
+  {
+    absender: "Sicherheitsteam · Vorblick-Bank", von: "service@vorblick-bank.konto-pruefung.info", betreff: "Ihr Konto wurde eingeschränkt",
+    koerper: [
+      { text: "Sehr geehrter Kunde,\n\ndurch ungewöhnliche Aktivitäten haben wir Ihr Konto eingeschränkt. ", stelle: false },
+      { text: "Bestätigen Sie Ihre Identität innerhalb von 24 Stunden", stelle: true, betrug: true, kategorie: "Zeitdruck", grund: "Frist in Stunden — echte Banken arbeiten mit Fristen in Tagen und niemals mit Kontoverlust als Druckmittel." },
+      { text: ", um die volle Nutzung wiederherzustellen.\n\n", stelle: false },
+      { text: "Absender: service@vorblick-bank.konto-pruefung.info", stelle: true, betrug: true, kategorie: "Absender", grund: "Die Domain heißt konto-pruefung.info, nicht vorblick-bank.de — vor dem @ steht, was will; hinter dem @ steht die Wahrheit." },
+      { text: "\n\nIhr Sicherheitsteam" }
+    ],
+    betrug: true
+  },
+  {
+    absender: "Sendwell Paketdienst", von: "paket@sendwell-notify.de", betreff: "Paket hält — Gebühr offen",
+    koerper: [
+      { text: "Ihr Paket #SW-88213 liegt in der Zentrale. ", stelle: false },
+      { text: "Zollgebühr von 1,99 € sofort begleichen", stelle: true, betrug: true, kategorie: "Widerspruch", grund: "Absurd kleine Gebühr mit „sofort“ — der Betrag ist so gewählt, dass Widerstand absinkt. Echte Zollgebühren kommen amtlich und ohne Vorkasse-Hetze." },
+      { text: ", sonst geht das Paket zurück.\n\n", stelle: false },
+      { text: "Jetzt Gebühr zahlen → www.sendwell-notify.de/zoll", stelle: true, betrug: true, kategorie: "Link", grund: "Die Absender-Domain und der Link sind dieselbe neu gebaute Domain — ein Paketdienst, den es morgen schon nicht mehr gibt." }
+    ],
+    betrug: true
+  },
+  {
+    absender: "IT-Service · Ihre Firma", von: "it-service@firma-beispiel.at", betreff: "Passwort läuft in 14 Tagen ab",
+    koerper: [
+      { text: "Hallo,\n\n", stelle: false },
+      { text: "Ihr Passwort läuft laut Richtlinie in 14 Tagen ab", stelle: true, betrug: false, kategorie: "Zeitdruck", grund: "Eine Frist in Tagen, ohne Panik und ohne Drohung — und der Weg führt über Bookmark oder Arbeitsplatz, nicht über einen Link aus der Mail." },
+      { text: ". Bitte ändern Sie es über das Dienstportal (Bookmark) oder mit Strg+Alt+Entf auf dem Arbeitsplatz.\n\nBei Fragen: Ticket im Serviceportal.\n\nIhr IT-Service", stelle: false }
+    ],
+    betrug: false
+  },
+  {
+    absender: "Vorblick-Bank · Online-Banking", von: "no-reply@vor-blick-bank.de", betreff: "Neues Gerät angemeldet",
+    koerper: [
+      { text: "Am 12.03. um 23:41 hat sich ein neues Gerät angemeldet. ", stelle: false },
+      { text: "Waren Sie das nicht, klicken Sie hier: www.vorblick-bank.de/sicherheit", stelle: true, betrug: true, kategorie: "Link", grund: "Der Linktext täuscht die echte Domain — das Ziel des Links (lange drücken / Maus darüber) führt auf vor-blick-bank.de mit Strich." },
+      { text: ", um die Sitzung zu stoppen.\n\n", stelle: false },
+      { text: "Absender: no-reply@vor-blick-bank.de", stelle: true, betrug: true, kategorie: "Absender", grund: "Strich statt Punkt: vor-blick statt vorblick — ein Zeichen Unterschied, eine fremde Domain." }
+    ],
+    betrug: true
+  },
+  {
+    absender: "Stadtwerke Grünau", von: "service@stadtwerke-gruenau.de", betreff: "Ihr Jahresabrechnung liegt bereit",
+    koerper: [
+      { text: "Sehr geehrte Kundin, sehr geehrter Kunde,\n\n", stelle: false },
+      { text: "Ihre Jahresabrechnung 2025 liegt im Kundenportal bereit", stelle: true, betrug: false, kategorie: "Link", grund: "„Liegt bereit“ ohne Link und ohne Eile — das Portal erreicht man über die bekannte Adresse, nicht über einen Click-Pfad aus der Mail." },
+      { text: ". Wir bitten um keine Reaktion, falls sich Ihre Zahlungsweise nicht geändert hat.\n\nIhre Stadtwerke Grünau", stelle: false }
+    ],
+    betrug: false
+  },
+  {
+    absender: "Dr. Hessmann (Geschäftsführung)", von: "hessmann@firma-beispiel.at", betreff: "dringend — vertraulich",
+    koerper: [
+      { text: "Ich bin im Meeting und kann nicht telefonieren. ", stelle: true, betrug: true, kategorie: "Umweg über Geld", grund: "Die Klassiker-Kombination: Chef unerreichbar, diskret, schnell — CEO-Fraud lebt vom Umweg über Bargeld-Ersatz." },
+      { text: "Kaufst du bitte fünf Gutscheine à 200 € für Kundenpräsente? Ich erstatte es sofort zurück. ", stelle: true, betrug: true, kategorie: "Umweg über Geld", grund: "Gutscheine sind Bargeld ohne Rückspur — kein Unternehmen beschafft Präsente über die private Mail-Anfrage an Mitarbeiter." },
+      { text: "Codes per Mail an mich, danke!" }
+    ],
+    betrug: true
+  },
+  {
+    absender: "Vorblick-Bank · Kundendienst", von: "kundendienst@vorblick-bank.de.sicher-pruefen.net", betreff: "Verifizierung Ihres Zugangs",
+    koerper: [
+      { text: "Zur Freischaltung Ihres Online-Zugangs bestätigen Sie bitte ", stelle: false },
+      { text: "Kartennummer und TAN", stelle: true, betrug: true, kategorie: "Geheimdaten", grund: "TAN und Kartennummer per Mail-Formular — keine Bank der Welt fragt so; das ist das Ende der Kette, das ZIEL des Ganzen." },
+      { text: " über unser Formular.\n\n", stelle: false },
+      { text: "kundendienst@vorblick-bank.de.sicher-pruefen.net", stelle: true, betrug: true, kategorie: "Absender", grund: "Vorblick-bank.de steht nur als Subdomain-Vorwand — die wahre Domain ist sicher-pruefen.net. Liest man von hinten." }
+    ],
+    betrug: true
+  }
+];
+
+/* ============ Bewertung ============
+   Eine Stelle gilt als markiert, wenn der Nutzer sie angeklickt hat. Bewertung
+   je Nachricht: richtig markiert (betrug-Stelle an) = Treffer, falsch markiert
+   (echt-Stelle an oder betrug-Stelle aus) = Fehlalarm bzw. übersehen. */
+function bewerte(nachricht, markiert) {
+  let treffer = 0, fehl = 0, verpasst = 0;
+  nachricht.koerper.forEach((teil, i) => {
+    if (!teil.stelle) return;
+    const an = markiert.has(i);
+    if (teil.betrug && an) treffer++;
+    else if (teil.betrug && !an) verpasst++;
+    else if (!teil.betrug && an) fehl++;
+  });
+  return { treffer, fehl, verpasst };
+}
+const perfekterSatz = (nachricht) => new Set(nachricht.koerper.map((t, i) => t.stelle ? i : -1).filter((i) => i >= 0 && nachricht.koerper[i].betrug));
+const leerSatz = () => new Set();
+const allesSatz = (nachricht) => new Set(nachricht.koerper.map((t, i) => t.stelle ? i : -1).filter((i) => i >= 0));
+
+/* ============ Aufbau ============ */
+const markierungen = POST.map(() => new Set());
+let aufgeloest = false;
+
+function baueNachricht(nachricht, nr) {
+  const kasten = document.createElement("div");
+  kasten.className = "kasten";
+  const kopf = document.createElement("div");
+  kopf.className = "kasten-kopf";
+  kopf.innerHTML = "<span class='kl'>Nachricht " + (nr + 1) + " / " + POST.length + "</span><span class='hinweis' id='stand-" + nr + "'></span>";
+  const leib = document.createElement("div");
+  leib.className = "kasten-leib";
+
+  const post = document.createElement("div");
+  post.className = "post";
+  post.innerHTML =
+    "<p class='zeile'><span class='etikett'>Von</span>" + nachricht.absender + " &lt;" + nachricht.von + "&gt;</p>" +
+    "<p class='zeile'><span class='etikett'>Betreff</span>" + nachricht.betreff + "</p>";
+  const koerper = document.createElement("p");
+  koerper.className = "koerper";
+  nachricht.koerper.forEach((teil, i) => {
+    if (!teil.stelle) { koerper.append(document.createTextNode(teil.text)); return; }
+    const span = document.createElement("span");
+    span.className = "stelle";
+    span.textContent = teil.text;
+    span.dataset.nr = i;
+    span.addEventListener("click", () => {
+      if (aufgeloest) return;
+      const satz = markierungen[nr];
+      satz.has(i) ? satz.delete(i) : satz.add(i);
+      span.classList.toggle("an", satz.has(i));
+      gesamtStand();
+    });
+    koerper.append(span);
+  });
+  post.append(koerper);
+  const bewertung = document.createElement("p");
+  bewertung.className = "bewertung";
+  bewertung.id = "bewertung-" + nr;
+  leib.append(post, bewertung);
+  kasten.append(kopf, leib);
+  return kasten;
+}
+
+function nachrichtBewertungZeigen(nr) {
+  const satz = markierungen[nr], n = POST[nr];
+  const erg = bewerte(n, satz);
+  const text = [];
+  if (erg.treffer) text.push("<span class='gutt'>" + erg.treffer + " richtiger Verdacht</span>");
+  if (erg.fehl) text.push("<span class='schlecht'>" + erg.fehl + " Fehlalarm</span>");
+  if (erg.verpasst) text.push("<span class='schlecht'>" + erg.verpasst + " übersehen</span>");
+  if (!text.length) text.push(n.betrug ? "<span class='schlecht'>nichts verdächtigt — hier steckt Betrug</span>" : "<span class='gutt'>ruhig geblieben — diese Nachricht ist in Ordnung</span>");
+  $("bewertung-" + nr).innerHTML = text.join(" · ") + (n.betrug ? " · <b>Diese Nachricht ist Betrug.</b>" : " · <b>Diese Nachricht ist in Ordnung.</b>");
+  $("stand-" + nr).textContent = satz.size + " von " + n.koerper.filter((t) => t.stelle).length + " Stellen verdächtigt";
+}
+
+function gesamtStand() {
+  let treffer = 0, fehl = 0, verpasst = 0;
+  POST.forEach((n, i) => { const e = bewerte(n, markierungen[i]); treffer += e.treffer; fehl += e.fehl; verpasst += e.verpasst; });
+  $("w-treffer").textContent = treffer;
+  $("w-fehl").textContent = fehl;
+  $("w-verpasst").textContent = verpasst;
+  const moeglich = POST.reduce((s, n) => s + n.koerper.filter((t) => t.stelle && t.betrug).length, 0);
+  const score = treffer - fehl;
+  $("w-score").textContent = score + " / " + moeglich;
+}
+
+function allesBauen() {
+  const ziel = $("posteingang");
+  ziel.textContent = "";
+  POST.forEach((n, nr) => {
+    const kasten = baueNachricht(n, nr);
+    ziel.append(kasten);
+    if ($("p-modus").value === "loesung") nachrichtAufloesen(nr, kasten);
+    else nachrichtBewertungZeigen(nr);
+  });
+  gesamtStand();
+}
+
+/* Auflösung: alle Stellen offen, mit Kategorie und Begründung. */
+function nachrichtAufloesen(nr, kasten) {
+  const n = POST[nr];
+  kasten.querySelectorAll(".stelle").forEach((span) => {
+    const teil = n.koerper[Number(span.dataset.nr)];
+    span.classList.remove("an");
+    span.classList.add(teil.betrug ? "aufgeloest-betrug" : "aufgeloest-echt");
+  });
+  const grundlinien = n.koerper.filter((t) => t.stelle && t.betrug)
+    .map((t) => "<p class='grundlinie'><span class='k'>" + t.kategorie + "</span>" + t.grund + "</p>");
+  const bewertung = $("bewertung-" + nr);
+  bewertung.innerHTML = (n.betrug
+    ? "<span class='schlecht'>Betrug — " + grundlinien.length + " Merkmale:</span>"
+    : "<span class='gutt'>In Ordnung — nichts daran ist verdächtig. Nicht jeder Post ist Angriff; wer alles verdächtigt, hört auf, genau hinzusehen.</span>")
+    + grundlinien.join("");
+  $("stand-" + nr).textContent = "Auflösung";
+}
+
+$("p-modus").addEventListener("change", allesBauen);
+$("b-reset").addEventListener("click", () => { markierungen.forEach((s) => s.clear()); aufgeloest = false; if ($("p-modus").value === "loesung") $("p-modus").value = "ueben"; allesBauen(); });
+
+/* ============ Der Prüflauf ============ */
+$("b-pruefen").addEventListener("click", () => {
+  const knopf = $("b-pruefen");
+  knopf.disabled = true;
+  const t0 = performance.now();
+  const tb = $("pruef").querySelector("tbody");
+  tb.textContent = "";
+  let beanstandet = 0;
+  const zeile = (name, gut, text) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + name + "</td><td class='" + (gut ? "gutt" : "schlecht") + "'>" + text + "</td>";
+    if (!gut) beanstandet++;
+    tb.append(tr);
+  };
+
+  /* 1 + 2: Modell-Konsistenz — jede Nachricht deklariert ihre Wahrheit. */
+  const echteStellen = POST.reduce((s, n) => s + n.koerper.filter((t) => t.stelle && t.betrug).length, 0);
+  const konsistent =
+    POST.filter((n) => !n.betrug).every((n) => n.koerper.every((t) => !t.betrug || !t.kategorie)) &&
+    POST.filter((n) => n.betrug).every((n) => n.koerper.some((t) => t.stelle && t.betrug && t.kategorie && t.grund));
+  zeile("jede Nachricht trägt ihre Wahrheit im Modell",
+    konsistent,
+    POST.length + " Nachrichten (" + POST.filter((n) => n.betrug).length + " Betrug, " + POST.filter((n) => !n.betrug).length + " sauber) — " + echteStellen + " echte Betrugsstellen mit Kategorie und Begründung, saubere Nachrichten ohne echte");
+
+  /* 3 + 4 + 5: Die Bewertungslogik an den drei Grenzfällen. */
+  const perf = POST.map((n) => bewerte(n, perfekterSatz(n)));
+  const perfTreffer = perf.reduce((s, e) => s + e.treffer, 0);
+  const perfekt = perfTreffer === echteStellen && perf.reduce((s, e) => s + e.fehl + e.verpasst, 0) === 0;
+  zeile("perfekte Markierung = alle echten Stellen, 0 Fehlalarm",
+    perfekt,
+    echteStellen + " echte Betrugsstellen über alle Nachrichten — perfekte Markierung findet alle, beanstandet nichts");
+
+  const leer = POST.map((n) => bewerte(n, leerSatz()));
+  const leerVerpasst = leer.reduce((s, e) => s + e.verpasst, 0);
+  zeile("leere Markierung übersieht alles Betrügerische",
+    leerVerpasst === echteStellen,
+    "0 Klicks: " + leerVerpasst + " von " + echteStellen + " Stellen übersehen — wer nichts verdächtigt, hat den Angriff komplett verpasst");
+
+  const alles = POST.map((n) => bewerte(n, allesSatz(n)));
+  const allesFehl = alles.reduce((s, e) => s + e.fehl, 0);
+  const falscheStellen = POST.reduce((s, n) => s + n.koerper.filter((t) => t.stelle && !t.betrug).length, 0);
+  zeile("alles Markieren zahlt Fehlalarme",
+    allesFehl === falscheStellen,
+    "jede klickbare Stelle verdächtigt: " + allesFehl + " Fehlalarme (alle " + falscheStellen + " sauberen Stellen fälschlich angeklagt) — Panik ist keine Verteidigung");
+
+  /* 6: Gegenprobe — eine absichtlich falsche Musterlösung muss anschlagen. */
+  const sab = POST.map((n) => bewerte(n, allesSatz(n)));
+  const sabAnschlag = sab.some((e) => e.fehl > 0);
+  zeile("Gegenprobe: die schwatzhafte Musterlösung",
+    sabAnschlag,
+    "eine Musterlösung, die jede Stelle verdächtigt, wird von derselben Logik beanstandet — die Bewertung misst etwas");
+
+  const dauer = (performance.now() - t0) / 1000;
+  $("pruef-fuss").innerHTML = beanstandet === 0
+    ? `<b>Alle Prüfungen bestanden</b> in ${dauer.toFixed(2)} s. Das Modell, die Bewertung und ihre Grenzfälle halten zusammen — die Punkte oben messen, was sie behaupten.`
+    : `<b style="color:var(--warn)">${beanstandet} Prüfung(en) fehlgeschlagen.</b>`;
+  knopf.disabled = false;
+});
+
+/* ============ Ansichtsschalter ============ */
+$("b-thema").addEventListener("click", () => {
+  const jetzt = document.documentElement.getAttribute("data-theme");
+  const dunkel = matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.setAttribute("data-theme", jetzt ? (jetzt === "dark" ? "light" : "dark") : (dunkel ? "light" : "dark"));
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {});
+
+allesBauen();
+
+})();
+</script>
+</body>
+</html>
